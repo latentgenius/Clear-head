@@ -1,0 +1,743 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Clear Head</title>
+<meta name="description" content="Capture everything you remember, sort it in a short daily review, and keep today to five tasks.">
+<meta name="theme-color" content="#F1F4F6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0D1317" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Clear Head">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+html { color-scheme: light; }
+/* Layout: one narrow column. A sticky header holds the capture box and three tabs (Inbox, Today, Plan). Everything else scrolls beneath it. */
+:root {
+  --bg: #F1F4F6;
+  --surface: #FFFFFF;
+  --ink: #15202B;
+  --muted: #586876;
+  --line: #D9E1E7;
+  --accent: #0F766E;
+  --on-accent: #FFFFFF;
+  --accent-soft: #DDF1EE;
+  --warn: #9A5B00;
+  --warn-soft: #FBEFD8;
+  --danger: #B42318;
+  --font-head: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0D1317;
+    --surface: #151E25;
+    --ink: #E6EDF2;
+    --muted: #95A6B3;
+    --line: #26343E;
+    --accent: #49C2B2;
+    --on-accent: #05201C;
+    --accent-soft: #153631;
+    --warn: #F2B863;
+    --warn-soft: #3A2B10;
+    --danger: #F28B82;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0D1317;
+  --surface: #151E25;
+  --ink: #E6EDF2;
+  --muted: #95A6B3;
+  --line: #26343E;
+  --accent: #49C2B2;
+  --on-accent: #05201C;
+  --accent-soft: #153631;
+  --warn: #F2B863;
+  --warn-soft: #3A2B10;
+  --danger: #F28B82;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.45;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0 calc(96px + env(safe-area-inset-bottom, 0px));
+}
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto;
+  height: env(safe-area-inset-top, 0px);
+  background: var(--bg);
+  z-index: 10;
+}
+.wrap { max-width: 640px; margin: 0 auto; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.top {
+  position: sticky;
+  top: env(safe-area-inset-top, 0px);
+  z-index: 5;
+  background: var(--bg);
+  padding-block: 16px 10px;
+  display: grid;
+  gap: 12px;
+}
+.brand { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+h1 { font-family: var(--font-head); font-size: 1.5rem; line-height: 1.1; margin: 0; letter-spacing: -0.01em; }
+.meta { color: var(--muted); font-size: 0.8125rem; }
+.capture { display: flex; gap: 8px; }
+.capture input {
+  flex: 1; min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px 14px;
+}
+.capture input::placeholder { color: var(--muted); }
+.hint { margin: 0; color: var(--muted); font-size: 0.8125rem; }
+
+.btn {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-weight: 500;
+}
+.btn:hover { border-color: var(--accent); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn.primary:hover { filter: brightness(1.06); }
+.btn.small { padding: 6px 10px; font-size: 0.8125rem; border-radius: 8px; }
+.btn.wide { width: 100%; }
+.btn.danger { color: var(--danger); }
+.icon { background: none; border: 0; color: var(--muted); font-size: 1.25rem; line-height: 1; padding: 6px 8px; border-radius: 8px; }
+.icon:hover { color: var(--danger); }
+.link { background: none; border: 0; color: var(--accent); font-weight: 600; padding: 4px 8px; }
+
+.tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; background: var(--line); padding: 4px; border-radius: 12px; }
+.tab { background: transparent; border: 0; border-radius: 9px; padding: 8px 6px; font-weight: 600; color: var(--muted); display: flex; justify-content: center; align-items: baseline; gap: 6px; }
+.tab[aria-selected="true"] { background: var(--surface); color: var(--ink); }
+.tab .n { font-variant-numeric: tabular-nums; font-size: 0.8125rem; font-weight: 500; }
+
+main { padding-top: 12px; }
+.stack { display: grid; gap: 16px; }
+.list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.item {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+.item input[type="checkbox"] { width: 22px; height: 22px; accent-color: var(--accent); flex: none; }
+.txt { flex: 1 1 8rem; min-width: 0; overflow-wrap: anywhere; }
+.item.done .txt { color: var(--muted); text-decoration: line-through; }
+.item input[type="date"] { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 4px 6px; font-size: 0.8125rem; max-width: 9.5rem; }
+.chip { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px; font-size: 0.75rem; background: var(--accent-soft); color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.chip.warn { background: var(--warn-soft); color: var(--warn); }
+
+h2 { font-family: var(--font-head); font-size: 0.8125rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 0 0 8px; font-weight: 600; }
+.sec { display: grid; gap: 0; }
+
+.meter { display: grid; gap: 8px; }
+.segs { display: flex; gap: 6px; }
+.seg { flex: 1; height: 8px; border-radius: 4px; background: var(--line); }
+.seg.on { background: var(--accent); }
+.meter p { margin: 0; font-size: 0.875rem; color: var(--muted); }
+.banner { background: var(--warn-soft); color: var(--warn); border-radius: 10px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 0.875rem; }
+.banner .link { color: var(--warn); text-decoration: underline; }
+
+.empty { background: var(--surface); border: 1px dashed var(--line); border-radius: 12px; padding: 20px 16px; color: var(--muted); }
+.empty p { margin: 0; }
+.empty .empty-t { color: var(--ink); font-family: var(--font-head); font-weight: 600; font-size: 1.0625rem; margin-bottom: 4px; }
+
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px; display: grid; gap: 16px; }
+.card-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.card input[type="text"] { width: 100%; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; font-weight: 500; }
+.q { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 14px; }
+.q h3 { margin: 0; font-family: var(--font-head); font-size: 1rem; font-weight: 600; }
+.q p { margin: 0; color: var(--muted); font-size: 0.8125rem; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.row input[type="date"], .row input[type="time"] { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 9px 10px; }
+.row .grow { flex: 1; }
+
+details { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+summary { cursor: pointer; font-weight: 600; }
+details ul { margin: 10px 0 0; padding-left: 18px; color: var(--muted); font-size: 0.875rem; display: grid; gap: 6px; }
+
+.toast {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
+  padding: 12px max(16px, env(safe-area-inset-left, 0px)) calc(12px + env(safe-area-inset-bottom, 0px));
+  pointer-events: none;
+}
+.toast-in {
+  pointer-events: auto;
+  max-width: 640px; margin: 0 auto;
+  background: var(--ink); color: var(--bg);
+  border-radius: 10px; padding: 10px 14px;
+  display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  font-size: 0.9375rem;
+}
+.toast-in .link { color: var(--bg); text-decoration: underline; }
+a.btn { display: inline-block; text-decoration: none; color: var(--ink); }
+a.btn.primary { color: var(--on-accent); }
+#due { display: grid; gap: 8px; }
+.banner .row { flex: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .seg { transition: background 0.2s; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <h1>Clear Head</h1>
+      <span class="meta"><span id="date"></span> &middot; <span id="sync" aria-live="polite"></span></span>
+    </div>
+    <form class="capture" id="capture" autocomplete="off">
+      <input id="cap" type="text" maxlength="200" placeholder="What did you just remember?" aria-label="Add to inbox">
+      <button class="btn primary" type="submit">Add</button>
+    </form>
+    <p class="hint">Write it down, then go back to what you were doing. Decide later.</p>
+    <div class="tabs" id="tabs" role="tablist"></div>
+    <div id="due" aria-live="polite" hidden></div>
+  </header>
+  <main id="main"></main>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+(function () {
+  'use strict';
+  var MAX = 5, MUST = 3, KEEP_MS = 7 * 864e5;
+  var LS = 'clearhead.v1';
+  var state = { items: [] };
+  var view = 'inbox';
+  var reviewing = false;
+  var rv = { date: '', time: '' };
+  var added = null;
+
+  /* ---------- helpers ---------- */
+  function h(tag, props) {
+    var e = document.createElement(tag);
+    props = props || {};
+    for (var k in props) {
+      var v = props[k];
+      if (k === 'class') e.className = v;
+      else if (k.indexOf('on') === 0) e.addEventListener(k.slice(2), v);
+      else if (v === true) e.setAttribute(k, '');
+      else if (v !== false && v != null) e.setAttribute(k, v);
+    }
+    var kids = Array.prototype.slice.call(arguments, 2).flat(Infinity);
+    kids.forEach(function (c) {
+      if (c == null || c === false) return;
+      e.append(c.nodeType ? c : document.createTextNode(String(c)));
+    });
+    return e;
+  }
+  function uid() {
+    try { if (crypto && crypto.randomUUID) return crypto.randomUUID(); } catch (e) {}
+    return 'i' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  }
+  function ymd(d) {
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+  function todayStr() { return ymd(new Date()); }
+  function addDays(s, n) {
+    var p = s.split('-').map(Number);
+    return ymd(new Date(p[0], p[1] - 1, p[2] + n));
+  }
+  function dlabel(s) {
+    var t = todayStr();
+    if (s === t) return 'Today';
+    if (s === addDays(t, 1)) return 'Tomorrow';
+    if (s === addDays(t, -1)) return 'Yesterday';
+    var p = s.split('-').map(Number);
+    return new Date(p[0], p[1] - 1, p[2]).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+  }
+  function tlabel(t) {
+    if (!t) return '';
+    var p = t.split(':').map(Number);
+    return ((p[0] % 12) || 12) + ':' + String(p[1]).padStart(2, '0') + ' ' + (p[0] >= 12 ? 'pm' : 'am');
+  }
+
+  function gcalUrl(it) {
+    var d = it.date.replace(/-/g, '');
+    var dates;
+    if (it.time) {
+      var hm = it.time.split(':').map(Number);
+      var start = d + 'T' + String(hm[0]).padStart(2, '0') + String(hm[1]).padStart(2, '0') + '00';
+      var endMin = hm[0] * 60 + hm[1] + 30;
+      var eh = Math.floor(endMin / 60), em = endMin % 60;
+      var endDate = d;
+      if (eh >= 24) { eh -= 24; endDate = addDays(it.date, 1).replace(/-/g, ''); }
+      dates = start + '/' + endDate + 'T' + String(eh).padStart(2, '0') + String(em).padStart(2, '0') + '00';
+    } else {
+      dates = d + '/' + addDays(it.date, 1).replace(/-/g, '');
+    }
+    var tz = '';
+    try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) {}
+    var u = 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(it.text) +
+      '&dates=' + dates + '&details=' + encodeURIComponent('Added from Clear Head');
+    if (tz) u += '&ctz=' + encodeURIComponent(tz);
+    return u;
+  }
+  function remindLink(it) {
+    return h('a', { class: 'btn small', href: gcalUrl(it), target: '_blank', rel: 'noopener', 'aria-label': 'Add a reminder for ' + it.text + ' in Google Calendar' }, 'Remind');
+  }
+
+  function pad2(n) { return String(n).padStart(2, '0'); }
+  function icsEsc(t) { return String(t).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n'); }
+  function icsFold(line) {
+    var out = [];
+    while (line.length > 73) { out.push(line.slice(0, 73)); line = ' ' + line.slice(73); }
+    out.push(line);
+    return out.join('\r\n');
+  }
+  function icsStamp(d) {
+    return d.getUTCFullYear() + pad2(d.getUTCMonth() + 1) + pad2(d.getUTCDate()) + 'T' + pad2(d.getUTCHours()) + pad2(d.getUTCMinutes()) + pad2(d.getUTCSeconds()) + 'Z';
+  }
+  function buildIcs(items) {
+    var L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Clear Head//EN', 'CALSCALE:GREGORIAN'];
+    var stamp = icsStamp(new Date());
+    items.forEach(function (it) {
+      var d = it.date.replace(/-/g, '');
+      L.push('BEGIN:VEVENT', 'UID:' + it.id + '@clear-head', 'DTSTAMP:' + stamp, 'SUMMARY:' + icsEsc(it.text));
+      if (it.time) {
+        var hm = it.time.split(':').map(Number), endMin = hm[0] * 60 + hm[1] + 30;
+        var eh = Math.floor(endMin / 60), em = endMin % 60, ed = d;
+        if (eh >= 24) { eh -= 24; ed = addDays(it.date, 1).replace(/-/g, ''); }
+        L.push('DTSTART:' + d + 'T' + pad2(hm[0]) + pad2(hm[1]) + '00', 'DTEND:' + ed + 'T' + pad2(eh) + pad2(em) + '00');
+        L.push('BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + icsEsc(it.text), 'TRIGGER:-PT10M', 'END:VALARM');
+      } else {
+        L.push('DTSTART;VALUE=DATE:' + d, 'DTEND;VALUE=DATE:' + addDays(it.date, 1).replace(/-/g, ''));
+        L.push('BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + icsEsc(it.text), 'TRIGGER;RELATED=START:PT9H', 'END:VALARM');
+      }
+      L.push('END:VEVENT');
+    });
+    L.push('END:VCALENDAR');
+    return L.map(icsFold).join('\r\n') + '\r\n';
+  }
+  function saveFile(name, text, type) {
+    var blob = new Blob([text], { type: type });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url; a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+  }
+  function downloadIcs(items) {
+    if (!items.length) return;
+    saveFile(items.length === 1 ? 'clear-head-reminder.ics' : 'clear-head-plan.ics', buildIcs(items), 'text/calendar');
+    toast('Calendar file saved. Open it to add the reminder.');
+  }
+  function exportBackup() {
+    saveFile('clear-head-backup-' + todayStr() + '.json', JSON.stringify({ app: 'clear-head', v: 1, items: state.items }, null, 2), 'application/json');
+    toast('Backup saved.');
+  }
+  function importBackup(file) {
+    var r = new FileReader();
+    r.onload = function () {
+      try {
+        var d = JSON.parse(String(r.result));
+        var list = Array.isArray(d) ? d : d && d.items;
+        if (!Array.isArray(list)) throw new Error('bad');
+        var have = {}, n = 0;
+        state.items.forEach(function (i) { have[i.id] = true; });
+        list.forEach(function (i) {
+          if (i && typeof i.text === 'string' && typeof i.id === 'string' && !have[i.id]) {
+            state.items.push({ id: i.id, text: i.text.slice(0, 200), s: i.s || 'inbox', date: i.date || '', time: i.time || '', done: !!i.done, doneAt: i.doneAt || null, created: i.created || Date.now() });
+            have[i.id] = true; n++;
+          }
+        });
+        commit();
+        toast(n ? 'Restored ' + n + (n === 1 ? ' task.' : ' tasks.') : 'Nothing new to restore.');
+      } catch (e) { toast('That file is not a Clear Head backup.'); }
+    };
+    r.readAsText(file);
+  }
+
+  /* ---------- selectors ---------- */
+  function inbox() { return state.items.filter(function (i) { return i.s === 'inbox' && !i.done; }); }
+  function isToday(i) { return !i.done && (i.s === 'today' || (i.s === 'dated' && i.date === todayStr())); }
+  function todayCount() { return state.items.filter(isToday).length; }
+  function overdue() { return state.items.filter(function (i) { return !i.done && i.s === 'dated' && i.date < todayStr(); }); }
+  function upcoming() {
+    return state.items.filter(function (i) { return !i.done && i.s === 'dated' && i.date > todayStr(); })
+      .sort(function (a, b) { return (a.date + (a.time || '99')).localeCompare(b.date + (b.time || '99')); });
+  }
+  function week() { return state.items.filter(function (i) { return !i.done && i.s === 'week'; }); }
+  function find(id) { return state.items.filter(function (i) { return i.id === id; })[0]; }
+
+  /* ---------- persistence (this device only) ---------- */
+  function setSync(k) {
+    document.getElementById('sync').textContent = k === 'error' ? 'Could not save on this device' : 'Saved on this device';
+  }
+  function loadLocal() {
+    try { var t = localStorage.getItem(LS); if (t) return JSON.parse(t); } catch (e) {}
+    return null;
+  }
+  function saveLocal() {
+    try { localStorage.setItem(LS, JSON.stringify(state)); return true; } catch (e) { return false; }
+  }
+  function persist() { setSync(saveLocal() ? 'saved' : 'error'); }
+
+  /* ---------- toast ---------- */
+  var tt;
+  function toast(msg, undo) {
+    var t = document.getElementById('toast');
+    var inner = h('div', { class: 'toast-in', role: 'status' }, h('span', null, msg));
+    if (undo) inner.append(h('button', { class: 'link', type: 'button', onclick: function () { undo(); t.hidden = true; } }, 'Undo'));
+    t.replaceChildren(inner);
+    t.hidden = false;
+    clearTimeout(tt);
+    tt = setTimeout(function () { t.hidden = true; }, 5000);
+  }
+
+  /* ---------- actions ---------- */
+  function commit() { persist(); render(); }
+  function addItem(text) {
+    state.items.push({ id: uid(), text: text, s: 'inbox', date: '', time: '', done: false, doneAt: null, created: Date.now() });
+    commit();
+  }
+  function removeItem(id) {
+    var i = state.items.findIndex(function (x) { return x.id === id; });
+    if (i < 0) return;
+    var it = state.items.splice(i, 1)[0];
+    commit();
+    toast('Deleted', function () { state.items.splice(Math.min(i, state.items.length), 0, it); commit(); });
+  }
+  function toggle(id) {
+    var it = find(id); if (!it) return;
+    it.done = !it.done; it.doneAt = it.done ? Date.now() : null;
+    commit();
+  }
+  function full() {
+    if (todayCount() >= MAX) {
+      toast('Today already has ' + MAX + ' tasks. Move one to Later first.');
+      return true;
+    }
+    return false;
+  }
+  function toTodayItem(id) {
+    var it = find(id); if (!it || full()) return false;
+    it.s = 'today'; it.date = ''; it.time = '';
+    commit(); return true;
+  }
+  function toWeek(id) {
+    var it = find(id); if (!it) return;
+    it.s = 'week'; it.date = ''; it.time = '';
+    commit();
+  }
+  function setDate(id, date, time) {
+    var it = find(id); if (!it) return false;
+    if (date === todayStr() && !isToday(it) && full()) return false;
+    it.s = 'dated'; it.date = date; it.time = time || '';
+    commit(); return true;
+  }
+  function go(v) { view = v; if (v !== 'inbox') { reviewing = false; added = null; } render(); window.scrollTo(0, 0); }
+
+  /* ---------- views ---------- */
+  function renderTabs() {
+    var tabs = document.getElementById('tabs');
+    var defs = [
+      ['inbox', 'Inbox', String(inbox().length)],
+      ['today', 'Today', todayCount() + '/' + MAX],
+      ['plan', 'Plan', String(upcoming().length + overdue().length + week().length)]
+    ];
+    tabs.replaceChildren.apply(tabs, defs.map(function (d) {
+      return h('button', { class: 'tab', type: 'button', role: 'tab', 'aria-selected': view === d[0] ? 'true' : 'false', onclick: function () { go(d[0]); } },
+        h('span', null, d[1]), h('span', { class: 'n' }, d[2]));
+    }));
+  }
+
+  function howItWorks() {
+    return h('details', null,
+      h('summary', null, 'How this works'),
+      h('ul', null,
+        h('li', null, 'Capture: anything you remember goes in the box at the top. No decisions yet.'),
+        h('li', null, 'Under 2 minutes and you are free right now? Do it, then mark it done.'),
+        h('li', null, 'Has a date or time? Give it one. Everything else goes to Today or Later.'),
+        h('li', null, 'Today holds ' + MAX + ' tasks at most. The first ' + MUST + ' are your must-dos.'),
+        h('li', null, 'Review the inbox once a day, ideally in the evening.'),
+        h('li', null, 'Reminders: after you set a date and time, add the task to your calendar so your phone can remind you. The app itself can only alert you while it is open.')
+      )
+    );
+  }
+
+  function toolsBox() {
+    var fileIn = h('input', { type: 'file', accept: 'application/json,.json', hidden: true, id: 'restore-file', onchange: function (e) { if (e.target.files[0]) importBackup(e.target.files[0]); e.target.value = ''; } });
+    var kids = [
+      h('summary', null, 'Backup and alerts'),
+      h('p', { class: 'hint', style: 'margin:10px 0' }, 'Your tasks live only on this device. Save a backup now and then, or to move them to another phone.'),
+      h('div', { class: 'row' },
+        h('button', { class: 'btn small', type: 'button', onclick: exportBackup }, 'Save backup'),
+        h('button', { class: 'btn small', type: 'button', onclick: function () { fileIn.click(); } }, 'Restore backup'),
+        fileIn)
+    ];
+    if ('Notification' in window) {
+      var st = Notification.permission;
+      kids.push(h('p', { class: 'hint', style: 'margin:14px 0 8px' }, 'Alerts show only while the app is open or running in the background. For reminders when it is closed, add tasks to your calendar.'));
+      kids.push(h('button', { class: 'btn small', type: 'button', disabled: st === 'granted' || st === 'denied', onclick: function () {
+        Notification.requestPermission().then(function () { render(); });
+      } }, st === 'granted' ? 'Alerts are on' : st === 'denied' ? 'Alerts blocked in browser settings' : 'Turn on alerts'));
+    }
+    return h.apply(null, ['details', null].concat(kids));
+  }
+
+  function renderInbox() {
+    var q = inbox();
+    var wrap = h('section', { class: 'stack' });
+    if (!q.length) {
+      wrap.append(h('div', { class: 'empty' },
+        h('p', { class: 'empty-t' }, 'Your inbox is clear.'),
+        h('p', null, 'Type anything you remember in the box above and keep going. You sort it later.')));
+    } else {
+      wrap.append(h('button', { class: 'btn primary wide', type: 'button', onclick: function () { reviewing = true; render(); } }, 'Review inbox (' + q.length + ')'));
+      wrap.append(h('ul', { class: 'list' }, q.map(function (it) {
+        return h('li', { class: 'item' },
+          h('span', { class: 'txt' }, it.text),
+          h('button', { class: 'icon', type: 'button', 'aria-label': 'Delete: ' + it.text, onclick: function () { removeItem(it.id); } }, '×'));
+      })));
+    }
+    wrap.append(howItWorks());
+    wrap.append(toolsBox());
+    return wrap;
+  }
+
+  function renderReview() {
+    if (added) {
+      var ai = find(added);
+      if (ai && ai.s === 'dated') return renderAdded(ai);
+      added = null;
+    }
+    var q = inbox();
+    if (!q.length) { reviewing = false; return renderInbox(); }
+    var it = q[0];
+    var dateIn = h('input', { type: 'date', id: 'rv-date', min: todayStr(), value: rv.date, 'aria-label': 'Date', onchange: function (e) { rv.date = e.target.value; } });
+    var timeIn = h('input', { type: 'time', id: 'rv-time', value: rv.time, 'aria-label': 'Time (optional)', onchange: function (e) { rv.time = e.target.value; } });
+    function after(ok) { if (ok !== false) { rv.date = ''; rv.time = ''; if (!inbox().length) toast('Inbox clear.'); } }
+    var textIn = h('input', {
+      type: 'text', id: 'rv-text', maxlength: '200', value: it.text, 'aria-label': 'Task text',
+      onchange: function (e) {
+        var v = e.target.value.trim();
+        if (v) { it.text = v; persist(); } else { e.target.value = it.text; }
+      }
+    });
+    return h('section', { class: 'stack' },
+      h('div', { class: 'card' },
+        h('div', { class: 'card-top' },
+          h('h2', { style: 'margin:0' }, q.length + ' left to sort'),
+          h('button', { class: 'link', type: 'button', onclick: function () { reviewing = false; render(); } }, 'Done for now')),
+        h('div', null,
+          textIn,
+          h('p', { class: 'hint', style: 'margin-top:6px' }, 'Too big? Rewrite it as the first small step.')),
+        h('div', { class: 'q' },
+          h('h3', null, 'Under 2 minutes?'),
+          h('p', null, 'If you are free right now, do it, then mark it done.'),
+          h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', onclick: function () { toggle(it.id); after(true); } }, 'Done'))),
+        h('div', { class: 'q' },
+          h('h3', null, 'Has a date or time?'),
+          h('p', null, 'Exams, postings, deadlines, appointments. Add a time to get a reminder at that moment.'),
+          h('div', { class: 'row' }, dateIn, timeIn,
+            h('button', { class: 'btn primary', type: 'button', onclick: function () {
+              if (!rv.date) { toast('Pick a date first.'); return; }
+              added = it.id;
+              var ok = setDate(it.id, rv.date, rv.time);
+              if (ok) { rv.date = ''; rv.time = ''; } else { added = null; }
+            } }, 'Add to calendar'))),
+        h('div', { class: 'q' },
+          h('h3', null, 'No date?'),
+          h('div', { class: 'row' },
+            h('button', { class: 'btn', type: 'button', onclick: function () { after(toTodayItem(it.id)); } }, 'Do today'),
+            h('button', { class: 'btn', type: 'button', onclick: function () { toWeek(it.id); after(true); } }, 'Later this week'))),
+        h('div', { class: 'q' },
+          h('div', { class: 'row' },
+            h('button', { class: 'btn', type: 'button', onclick: function () {
+              var i = state.items.indexOf(it);
+              if (q.length > 1 && i >= 0) { state.items.splice(i, 1); state.items.push(it); commit(); }
+            } }, 'Skip for now'),
+            h('button', { class: 'btn danger', type: 'button', onclick: function () { removeItem(it.id); } }, 'Not needed, delete')))
+      )
+    );
+  }
+
+  function renderAdded(it) {
+    var tIn = h('input', { type: 'time', id: 'ad-time', 'aria-label': 'Set a time' });
+    var next = inbox().length;
+    return h('section', { class: 'stack' },
+      h('div', { class: 'card' },
+        h('div', null,
+          h('h2', null, 'Added to your plan'),
+          h('p', { style: 'margin:0;font-weight:500' }, it.text),
+          h('p', { class: 'hint', style: 'margin-top:4px' }, dlabel(it.date) + (it.time ? ' at ' + tlabel(it.time) : ', no time set'))),
+        h('div', { class: 'q' },
+          h('h3', null, 'Get a reminder on your phone'),
+          it.time
+            ? h('p', null, 'Opens Google Calendar with this task filled in. Tap Save there and your calendar reminds you with its default notification.')
+            : h('p', null, 'Without a time this becomes an all-day event. Set a time to be reminded at that moment.'),
+          it.time ? null : h('div', { class: 'row' }, tIn,
+            h('button', { class: 'btn', type: 'button', onclick: function () {
+              if (!tIn.value) { toast('Pick a time first.'); return; }
+              it.time = tIn.value; commit();
+            } }, 'Set time')),
+          h('div', { class: 'row' },
+            h('a', { class: 'btn primary', href: gcalUrl(it), target: '_blank', rel: 'noopener' }, 'Add reminder in Google Calendar'),
+            h('button', { class: 'btn', type: 'button', onclick: function () { downloadIcs([it]); } }, 'Calendar file (.ics)'),
+            h('button', { class: 'btn', type: 'button', onclick: function () { added = null; render(); } }, next ? 'Next item' : 'Done')))));
+  }
+
+  function taskRow(it, later) {
+    var cid = 'c-' + it.id;
+    return h('li', { class: 'item' + (it.done ? ' done' : '') },
+      h('input', { type: 'checkbox', id: cid, checked: !!it.done, onchange: function () { toggle(it.id); } }),
+      h('label', { class: 'txt', for: cid }, it.text, it.time ? h('span', { class: 'chip' }, tlabel(it.time)) : null),
+      it.s === 'dated' && !it.done ? remindLink(it) : null,
+      later ? h('button', { class: 'btn small', type: 'button', onclick: function () { toWeek(it.id); } }, 'Later') : null);
+  }
+
+  function renderToday() {
+    var list = state.items.filter(isToday);
+    list.sort(function (a, b) {
+      var ka = a.s === 'dated' ? (a.time || '99:98') : '99:99';
+      var kb = b.s === 'dated' ? (b.time || '99:98') : '99:99';
+      return ka.localeCompare(kb);
+    });
+    var n = list.length;
+    var t = todayStr();
+    var doneToday = state.items.filter(function (i) { return i.done && i.doneAt && ymd(new Date(i.doneAt)) === t; });
+    var wrap = h('section', { class: 'stack' });
+    var segs = [];
+    for (var k = 0; k < MAX; k++) segs.push(h('span', { class: 'seg' + (k < n ? ' on' : '') }));
+    wrap.append(h('div', { class: 'meter' },
+      h('div', { class: 'segs', 'aria-hidden': 'true' }, segs),
+      h('p', null, n >= MAX ? 'Full: ' + n + ' of ' + MAX + '. That is a realistic day.' : n + ' of ' + MAX + ' planned. The first ' + MUST + ' are your must-dos.')));
+    var od = overdue().length;
+    if (od) wrap.append(h('div', { class: 'banner' }, h('span', null, od + ' overdue ' + (od === 1 ? 'item' : 'items') + ' waiting in Plan'), h('button', { class: 'link', type: 'button', onclick: function () { go('plan'); } }, 'Open Plan')));
+    if (!n) {
+      wrap.append(h('div', { class: 'empty' },
+        h('p', { class: 'empty-t' }, doneToday.length ? 'Today’s list is done.' : 'Nothing planned for today.'),
+        h('p', null, doneToday.length ? 'Anything else can wait.' : 'Pick up to ' + MUST + ' from your inbox or Later list.')));
+    } else {
+      wrap.append(h('div', { class: 'sec' }, h('h2', null, 'Must do'), h('ul', { class: 'list' }, list.slice(0, MUST).map(function (it) { return taskRow(it, it.s === 'today'); }))));
+      if (n > MUST) wrap.append(h('div', { class: 'sec' }, h('h2', null, 'If there is time'), h('ul', { class: 'list' }, list.slice(MUST).map(function (it) { return taskRow(it, it.s === 'today'); }))));
+    }
+    if (doneToday.length) wrap.append(h('div', { class: 'sec' }, h('h2', null, 'Done today (' + doneToday.length + ')'), h('ul', { class: 'list' }, doneToday.map(function (it) { return taskRow(it, false); }))));
+    return wrap;
+  }
+
+  function planRow(it, opts) {
+    var cid = 'p-' + it.id;
+    return h('li', { class: 'item' },
+      h('input', { type: 'checkbox', id: cid, checked: false, onchange: function () { toggle(it.id); } }),
+      h('label', { class: 'txt', for: cid }, it.text, it.time ? h('span', { class: 'chip' }, tlabel(it.time)) : null, opts.late ? h('span', { class: 'chip warn' }, dlabel(it.date)) : null),
+      it.s === 'dated' ? remindLink(it) : null,
+      opts.dateEdit ? h('input', { type: 'date', value: it.date, min: todayStr(), 'aria-label': 'Change date for ' + it.text, onchange: function (e) { if (e.target.value) setDate(it.id, e.target.value, it.time); } }) : null,
+      opts.today ? h('button', { class: 'btn small', type: 'button', onclick: function () { toTodayItem(it.id); } }, 'Today') : null,
+      h('button', { class: 'icon', type: 'button', 'aria-label': 'Delete: ' + it.text, onclick: function () { removeItem(it.id); } }, '×'));
+  }
+
+  function renderPlan() {
+    var wrap = h('section', { class: 'stack' });
+    var od = overdue(), up = upcoming(), wk = week();
+    if (!od.length && !up.length && !wk.length) {
+      wrap.append(h('div', { class: 'empty' },
+        h('p', { class: 'empty-t' }, 'Nothing scheduled yet.'),
+        h('p', null, 'Dated items and your Later list show up here after you sort the inbox.')));
+      return wrap;
+    }
+    if (od.length) wrap.append(h('div', { class: 'sec' }, h('h2', null, 'Overdue'), h('ul', { class: 'list' }, od.map(function (it) { return planRow(it, { late: true, today: true, dateEdit: true }); }))));
+    var groups = {}, order = [];
+    up.forEach(function (it) { if (!groups[it.date]) { groups[it.date] = []; order.push(it.date); } groups[it.date].push(it); });
+    order.forEach(function (d) {
+      wrap.append(h('div', { class: 'sec' }, h('h2', null, dlabel(d)), h('ul', { class: 'list' }, groups[d].map(function (it) { return planRow(it, { dateEdit: true }); }))));
+    });
+    if (up.length) wrap.append(h('button', { class: 'btn wide', type: 'button', onclick: function () { downloadIcs(up); } }, 'Download upcoming tasks as a calendar file (.ics)'));
+    if (wk.length) wrap.append(h('div', { class: 'sec' }, h('h2', null, 'Later this week'), h('ul', { class: 'list' }, wk.map(function (it) { return planRow(it, { today: true }); }))));
+    return wrap;
+  }
+
+  function render() {
+    renderTabs();
+    var node = view === 'inbox' ? (reviewing ? renderReview() : renderInbox()) : view === 'today' ? renderToday() : renderPlan();
+    var main = document.getElementById('main');
+    main.replaceChildren(node);
+    checkDue();
+  }
+
+  /* ---------- due now banner (works only while this page is open) ---------- */
+  var dismissed = {}, lastDue = '', notified = {};
+  function notify(i) {
+    if (!('Notification' in window) || Notification.permission !== 'granted' || notified[i.id]) return;
+    notified[i.id] = true;
+    var opts = { body: i.text, tag: i.id, icon: 'icon-192.png' };
+    try {
+      if ('serviceWorker' in navigator && navigator.serviceWorker.ready) {
+        navigator.serviceWorker.ready.then(function (reg) { reg.showNotification('Due now', opts); }).catch(function () { new Notification('Due now', opts); });
+      } else { new Notification('Due now', opts); }
+    } catch (e) {}
+  }
+  function checkDue() {
+    var box = document.getElementById('due');
+    var now = new Date(), t = todayStr(), nm = now.getHours() * 60 + now.getMinutes();
+    var due = state.items.filter(function (i) {
+      if (i.done || i.s !== 'dated' || i.date !== t || !i.time || dismissed[i.id]) return false;
+      var p = i.time.split(':').map(Number), d = nm - (p[0] * 60 + p[1]);
+      return d >= 0 && d <= 60;
+    });
+    due.forEach(notify);
+    var key = due.map(function (i) { return i.id; }).join(',');
+    if (key === lastDue) return;
+    lastDue = key;
+    if (!due.length) { box.hidden = true; box.replaceChildren(); return; }
+    box.replaceChildren.apply(box, due.map(function (i) {
+      return h('div', { class: 'banner' },
+        h('span', null, 'Due now: ' + i.text),
+        h('span', { class: 'row' },
+          h('button', { class: 'link', type: 'button', onclick: function () { toggle(i.id); } }, 'Done'),
+          h('button', { class: 'link', type: 'button', onclick: function () { dismissed[i.id] = true; lastDue = ''; checkDue(); } }, 'Dismiss')));
+    }));
+    box.hidden = false;
+  }
+
+  /* ---------- boot ---------- */
+  document.getElementById('date').textContent = new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+  document.getElementById('capture').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var inp = document.getElementById('cap');
+    var v = inp.value.trim();
+    if (!v) return;
+    inp.value = '';
+    addItem(v);
+    toast('Added to inbox');
+    inp.focus();
+  });
+
+  var local = loadLocal();
+  if (local && Array.isArray(local.items)) state = { items: local.items };
+  var cutoff = Date.now() - KEEP_MS;
+  state.items = state.items.filter(function (i) { return !(i.done && i.doneAt && i.doneAt < cutoff); });
+  setSync('local');
+  render();
+  setInterval(checkDue, 30000);
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+    navigator.serviceWorker.register('sw.js').catch(function () {});
+  }
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+
+})();
+</script>
+</body>
+</html>
